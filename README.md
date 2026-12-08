@@ -28,3 +28,7 @@ Desenhado de raiz para o contexto europeu: **RGPD** (consentimento, prazo de ret
 - [Design do sistema](docs/superpowers/specs/2026-12-08-triagem-curriculos-design.md)
 - [Plano de implementação do back-end](docs/superpowers/plans/2026-12-08-cvscout-backend.md)
 - [Como correr o back-end](backend/README.md)
+
+## Licença
+
+Distribuído sob a licença [MIT](LICENSE): pode usar, modificar e distribuir o código, mantendo o aviso de copyright.
