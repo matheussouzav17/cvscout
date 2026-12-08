@@ -35,7 +35,7 @@ public final class PdfTexto {
         if (texto.replaceAll("\\s", "").length() < MINIMO_CARACTERES) {
             throw new PdfInvalidoException("pdf_sem_texto", "PDF sem texto (possivelmente digitalizado)");
         }
-        return texto.strip();
+        return texto.replace("\u0000", "").strip();
     }
 
     private static boolean temAssinatura(byte[] bytes) {

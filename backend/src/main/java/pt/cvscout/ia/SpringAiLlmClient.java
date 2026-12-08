@@ -29,9 +29,13 @@ public class SpringAiLlmClient implements LlmClient {
     @Override
     public String completarJson(String instrucoes, String conteudo) {
         try {
-            return CompletableFuture
+            String resposta = CompletableFuture
                     .supplyAsync(() -> chatClient.prompt().system(instrucoes).user(conteudo).call().content())
                     .get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+            if (resposta == null || resposta.isBlank()) {
+                throw new LlmIndisponivelException("A LLM devolveu uma resposta vazia", null);
+            }
+            return resposta;
         } catch (TimeoutException e) {
             throw new LlmIndisponivelException("A LLM não respondeu em " + TIMEOUT.toSeconds() + " s", e);
         } catch (ExecutionException e) {

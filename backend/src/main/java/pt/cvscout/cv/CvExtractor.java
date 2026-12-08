@@ -55,41 +55,60 @@ public class CvExtractor {
     }
 
     static String semMarkdown(String resposta) {
+        if (resposta == null) {
+            throw new RespostaInvalida("resposta vazia da LLM");
+        }
         Matcher m = BLOCO_MARKDOWN.matcher(resposta);
         return m.find() ? m.group(1) : resposta.strip();
     }
 
+    /** Valida o formato e ajusta o conteúdo às colunas da base de dados (tamanho máximo, sem o carácter NUL). */
     private static CvDados validar(CvBruto b) {
         if (b == null || b.competencias() == null || b.experiencias() == null
                 || b.formacoes() == null || b.idiomas() == null) {
             throw new RespostaInvalida("listas em falta");
         }
         List<CvDados.Experiencia> experiencias = b.experiencias().stream()
-                .map(e -> new CvDados.Experiencia(texto(e.empresa()), texto(e.cargo()),
-                        mes(e.inicio(), false), mes(e.fim(), true), e.descricao()))
+                .map(e -> new CvDados.Experiencia(texto(e.empresa(), 300), texto(e.cargo(), 300),
+                        mes(e.inicio(), false), mes(e.fim(), true), opcional(e.descricao(), 5_000)))
                 .toList();
         List<CvDados.Formacao> formacoes = b.formacoes().stream()
-                .map(f -> new CvDados.Formacao(texto(f.instituicao()), texto(f.curso()), f.grau(), f.anoFim()))
+                .map(f -> new CvDados.Formacao(texto(f.instituicao(), 300), texto(f.curso(), 300),
+                        opcional(f.grau(), 100), f.anoFim()))
                 .toList();
         List<String> competencias = b.competencias().stream()
-                .filter(Objects::nonNull).map(String::strip).filter(s -> !s.isEmpty()).toList();
+                .map(c -> opcional(c, 200)).filter(Objects::nonNull).distinct().toList();
         List<CvDados.Idioma> idiomas = b.idiomas().stream()
                 .map(i -> {
                     String nivel = i.nivel() == null ? null : i.nivel().strip().toUpperCase();
                     if (!NIVEIS.contains(nivel)) {
                         throw new RespostaInvalida("nível de idioma inválido: " + i.nivel());
                     }
-                    return new CvDados.Idioma(texto(i.nome()), nivel);
+                    return new CvDados.Idioma(texto(i.nome(), 100), nivel);
                 })
                 .toList();
-        return new CvDados(b.nome(), b.email(), b.telefone(), experiencias, formacoes, competencias, idiomas);
+        return new CvDados(opcional(b.nome(), 200), opcional(b.email(), 320), opcional(b.telefone(), 50),
+                experiencias, formacoes, competencias, idiomas);
     }
 
-    private static String texto(String s) {
-        if (s == null || s.isBlank()) {
+    private static String texto(String s, int max) {
+        String limpo = opcional(s, max);
+        if (limpo == null) {
             throw new RespostaInvalida("campo obrigatório vazio");
         }
-        return s.strip();
+        return limpo;
+    }
+
+    /** Sem NUL (o PostgreSQL recusa-o), sem espaços nas pontas e cortado a {@code max}; nulo se ficar vazio. */
+    static String opcional(String s, int max) {
+        if (s == null) {
+            return null;
+        }
+        String limpo = s.replace("\u0000", "").strip();
+        if (limpo.isEmpty()) {
+            return null;
+        }
+        return limpo.length() > max ? limpo.substring(0, max).strip() : limpo;
     }
 
     private static YearMonth mes(String s, boolean podeSerNulo) {

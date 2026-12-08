@@ -141,6 +141,70 @@ public class ProcessadorCurriculosTest extends IntegrationTest {
                 Integer.class, empresaId)).isZero();
     }
 
+    // --- Revisão final, C1: nenhum CV pode bloquear a fila ---
+
+    private Candidato pendente(String nome) {
+        return rececao.receber(empresaId, nome, nome.toLowerCase() + "-" + UUID.randomUUID() + "@exemplo.pt",
+                TestPdfs.cvNormal(), OrigemCurriculo.UPLOAD, null, null);
+    }
+
+    @Test
+    void respostaNulaDaLlmFicaEmErroSemBloquear() {
+        Candidato nulo = pendente("Nulo");
+        Candidato seguinte = pendente("Seguinte");
+        llm.responderNulo().responderNulo().responder(jsonCom("java"));
+
+        processador.processarPendentes();
+
+        assertThat(estado(nulo.getId())).isEqualTo("ERRO");
+        assertThat(estado(seguinte.getId())).isEqualTo("PROCESSADO");
+    }
+
+    @Test
+    void erroInesperadoNaoBloqueiaAFila() {
+        Candidato inesperado = pendente("Inesperado");
+        Candidato seguinte = pendente("Seguinte");
+        llm.falharInesperadamente().responder(jsonCom("java"));
+
+        processador.processarPendentes();
+
+        assertThat(estado(inesperado.getId())).isEqualTo("ERRO");
+        assertThat(jdbc.queryForObject("SELECT erro_mensagem FROM curriculo WHERE candidato_id = ?",
+                String.class, inesperado.getId())).isEqualTo("Não foi possível ler o currículo automaticamente");
+        assertThat(estado(seguinte.getId())).isEqualTo("PROCESSADO");
+    }
+
+    @Test
+    void falhaAoGravarNaBaseDeDadosNaoBloqueiaAFila() {
+        Candidato rebenta = pendente("Rebenta");
+        Candidato seguinte = pendente("Seguinte");
+        llm.responder(jsonCom("rebenta-no-commit")).responder(jsonCom("java"));
+        jdbc.execute("ALTER TABLE competencia ADD CONSTRAINT teste_falha CHECK (nome <> 'rebenta-no-commit')");
+        try {
+            processador.processarPendentes();
+        } finally {
+            jdbc.execute("ALTER TABLE competencia DROP CONSTRAINT teste_falha");
+        }
+
+        assertThat(estado(rebenta.getId())).isEqualTo("ERRO");
+        assertThat(estado(seguinte.getId())).isEqualTo("PROCESSADO");
+    }
+
+    @Test
+    void caracterNulECamposLongosSaoLimpos() {
+        Candidato c = pendente("Limpo");
+        String longa = "x".repeat(250);
+        llm.responder(jsonCom("Ja\\u0000va", longa).replace("\"APIs\"", "\"APIs\\u0000REST\""));
+
+        processador.processarPendentes();
+
+        assertThat(estado(c.getId())).isEqualTo("PROCESSADO");
+        assertThat(jdbc.queryForList("SELECT nome FROM competencia WHERE candidato_id = ? ORDER BY length(nome)",
+                String.class, c.getId())).containsExactly("Java", "x".repeat(200));
+        assertThat(jdbc.queryForObject("SELECT descricao FROM experiencia WHERE candidato_id = ?",
+                String.class, c.getId())).isEqualTo("APIsREST");
+    }
+
     @Test
     void candidatoNovoTemExpiracaoETokenDeRemocao() {
         Candidato c = rececao.receber(empresaId, "Ivo", "ivo@exemplo.pt", TestPdfs.cvNormal(),
