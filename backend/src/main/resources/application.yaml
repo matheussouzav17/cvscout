@@ -11,3 +11,8 @@ management:
     web:
       exposure:
         include: health
+
+cvscout:
+  # Em produção definir CVSCOUT_JWT_SECRET (>= 32 caracteres). O valor por omissão serve só para desenvolvimento.
+  jwt:
+    secret: ${CVSCOUT_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
