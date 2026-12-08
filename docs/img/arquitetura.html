@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>CVScout · arquitetura</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1200px; height: 1500px; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: #f6f7f9;
+    color: #0f172a;
+    padding: 64px 72px 56px;
+    display: flex;
+    flex-direction: column;
+  }
+  header { margin-bottom: 64px; }
+  .eyebrow { font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: #0f766e; font-weight: 600; }
+  h1 { font-size: 64px; font-weight: 700; letter-spacing: -.02em; margin-top: 8px; }
+  .sub { font-size: 24px; color: #475569; margin-top: 8px; }
+
+  .row { display: grid; gap: 24px; }
+  .two { grid-template-columns: 1fr 1fr; }
+  .three { grid-template-columns: 1fr 1fr 1fr; }
+
+  .box {
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 26px 28px;
+  }
+  .box h3 { font-size: 22px; font-weight: 650; }
+  .box p { font-size: 18px; color: #475569; margin-top: 6px; line-height: 1.4; }
+  .who { font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #94a3b8; margin-bottom: 6px; }
+
+  .api {
+    background: #0f172a; border-color: #0f172a; color: #fff;
+    text-align: center; padding: 26px;
+  }
+  .api h3 { font-size: 28px; }
+  .chips { display: flex; justify-content: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  .chip { font-size: 16px; padding: 7px 14px; border-radius: 999px; background: #1e293b; color: #cbd5e1; }
+
+  .arrow { height: 64px; display: flex; justify-content: center; align-items: center; }
+  .arrow svg { width: 22px; height: 36px; }
+  .arrows2 { display: grid; grid-template-columns: 1fr 1fr; }
+
+  .flow { padding: 30px 30px 32px; }
+  .flow .tag { display: inline-block; font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #0f766e; }
+  .flow h3 { font-size: 24px; margin: 4px 0 16px; }
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step + .step { margin-top: 0; }
+  .dot { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #ccfbf1; color: #0f766e; font-weight: 700; font-size: 15px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  .step div b { display: block; font-size: 18px; font-weight: 600; }
+  .step div span { display: block; font-size: 16px; color: #64748b; margin-top: 2px; }
+  .link { width: 2px; height: 20px; background: #99f6e4; margin-left: 14px; }
+  .human .dot { background: #0f766e; color: #fff; }
+
+  .base h3 { font-size: 20px; }
+  .base p { font-size: 16px; }
+  .db { }
+
+  footer {
+    margin-top: auto;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-top: 1.5px solid #e2e8f0; padding-top: 22px;
+  }
+  .motto { font-size: 30px; font-weight: 700; letter-spacing: -.01em; }
+  .motto em { font-style: normal; color: #0f766e; }
+  .stack { font-size: 16px; color: #64748b; text-align: right; line-height: 1.5; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Arquitetura</div>
+    <h1>CVScout</h1>
+    <div class="sub">Triagem de currículos com IA para equipas de recrutamento</div>
+  </header>
+
+  <div class="row two">
+    <div class="box">
+      <div class="who">Candidato</div>
+      <h3>Candidata-se por um link público</h3>
+      <p>Envia o CV em PDF e dá consentimento explícito</p>
+    </div>
+    <div class="box">
+      <div class="who">Recrutador</div>
+      <h3>Cria vagas e requisitos</h3>
+      <p>Obrigatórios e desejáveis, e pode carregar CVs</p>
+    </div>
+  </div>
+
+  <div class="arrows2">
+    <div class="arrow"><svg viewBox="0 0 22 36"><path d="M11 0v30M3 22l8 9 8-9" fill="none" stroke="#94a3b8" stroke-width="2.5"/></svg></div>
+    <div class="arrow"><svg viewBox="0 0 22 36"><path d="M11 0v30M3 22l8 9 8-9" fill="none" stroke="#94a3b8" stroke-width="2.5"/></svg></div>
+  </div>
+
+  <div class="box api">
+    <h3>API REST · Spring Boot · Java 25</h3>
+    <div class="chips">
+      <span class="chip">Spring Security + JWT</span>
+      <span class="chip">Várias empresas, dados isolados</span>
+      <span class="chip">OpenAPI / Swagger</span>
+    </div>
+  </div>
+
+  <div class="arrows2">
+    <div class="arrow"><svg viewBox="0 0 22 36"><path d="M11 0v30M3 22l8 9 8-9" fill="none" stroke="#94a3b8" stroke-width="2.5"/></svg></div>
+    <div class="arrow"><svg viewBox="0 0 22 36"><path d="M11 0v30M3 22l8 9 8-9" fill="none" stroke="#94a3b8" stroke-width="2.5"/></svg></div>
+  </div>
+
+  <div class="row two">
+    <div class="box flow">
+      <div class="tag">1 · Em segundo plano</div>
+      <h3>Leitura do currículo</h3>
+      <div class="step"><div class="dot">1</div><div><b>PDF para texto</b><span>Apache PDFBox</span></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">2</div><div><b>Extração estruturada</b><span>LLM via Spring AI, resposta em JSON</span></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">3</div><div><b>Validação e normalização</b><span>"Inglês" = "ingles", "Node.js" = "nodejs"</span></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">4</div><div><b>Fila resiliente</b><span>Um CV com erro nunca bloqueia os outros</span></div></div>
+    </div>
+    <div class="box flow">
+      <div class="tag">2 · Por vaga</div>
+      <h3>Ranking de candidatos</h3>
+      <div class="step"><div class="dot">1</div><div><b>Pré-filtro determinístico</b><span>Requisitos obrigatórios, sem IA</span></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">2</div><div><b>Perfil anonimizado</b><span>Sem nome, e-mail nem telefone</span></div></div>
+      <div class="link"></div>
+      <div class="step"><div class="dot">3</div><div><b>Nota de 0 a 100</b><span>Com justificação, gerada pela LLM</span></div></div>
+      <div class="link"></div>
+      <div class="step human"><div class="dot">4</div><div><b>Decisão do recrutador</b><span>Ninguém é eliminado automaticamente</span></div></div>
+    </div>
+  </div>
+
+  <div style="height:48px"></div>
+
+  <div class="row three">
+    <div class="box base db">
+      <div class="who">Dados</div>
+      <h3>PostgreSQL 17</h3>
+      <p>Migrações com Flyway</p>
+    </div>
+    <div class="box base">
+      <div class="who">RGPD</div>
+      <h3>Privacidade desde o início</h3>
+      <p>Consentimento, retenção e apagamento a pedido</p>
+    </div>
+    <div class="box base">
+      <div class="who">Qualidade</div>
+      <h3>111 testes</h3>
+      <p>Testcontainers e uma LLM falsa nos testes</p>
+    </div>
+  </div>
+
+  <footer>
+    <div class="motto">A IA sugere. <em>A pessoa decide.</em></div>
+    <div class="stack">Java 25 · Spring Boot · Spring AI<br>PostgreSQL · Docker · GitHub Actions</div>
+  </footer>
+</body>
+</html>

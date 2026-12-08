@@ -6,6 +6,8 @@ O recrutador cria uma vaga com requisitos e partilha um link público. Os candid
 
 Desenhado de raiz para o contexto europeu: **RGPD** (consentimento, prazo de retenção, direito ao apagamento) e **AI Act** (supervisão humana, explicação de cada nota, sem dados sensíveis na avaliação, registo das avaliações).
 
+![Arquitetura do CVScout](docs/img/arquitetura.png)
+
 ## Estado
 
 | Parte | Estado |
