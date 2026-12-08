@@ -2,3 +2,12 @@ spring:
   docker:
     compose:
       enabled: false
+  ai:
+    model:
+      chat: none
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none

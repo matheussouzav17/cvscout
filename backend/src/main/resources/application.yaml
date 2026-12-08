@@ -18,3 +18,13 @@ cvscout:
   # Em produção definir CVSCOUT_JWT_SECRET (>= 32 caracteres). O valor por omissão serve só para desenvolvimento.
   jwt:
     secret: ${CVSCOUT_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
+
+# LLM via API compatível com OpenAI. Ver README para exemplos (OpenAI, Gemini, Groq, Ollama).
+spring.ai:
+  openai:
+    api-key: ${CVSCOUT_LLM_API_KEY:sem-chave}
+    base-url: ${CVSCOUT_LLM_BASE_URL:https://api.openai.com}
+    chat:
+      completions-path: ${CVSCOUT_LLM_COMPLETIONS_PATH:/v1/chat/completions}
+      options:
+        model: ${CVSCOUT_LLM_MODEL:defina-CVSCOUT_LLM_MODEL}
