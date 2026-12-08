@@ -11,3 +11,7 @@ spring:
         speech: none
         transcription: none
       moderation: none
+
+cvscout:
+  agendamento:
+    ativo: false
