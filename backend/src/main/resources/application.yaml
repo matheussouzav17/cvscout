@@ -13,6 +13,8 @@ management:
         include: health
 
 cvscout:
+  # URL do front-end, usada nos links públicos das vagas e nos e-mails.
+  frontend-url: ${CVSCOUT_FRONTEND_URL:http://localhost:5173}
   # Em produção definir CVSCOUT_JWT_SECRET (>= 32 caracteres). O valor por omissão serve só para desenvolvimento.
   jwt:
     secret: ${CVSCOUT_JWT_SECRET:dev-only-secret-change-me-0123456789abcdef}
