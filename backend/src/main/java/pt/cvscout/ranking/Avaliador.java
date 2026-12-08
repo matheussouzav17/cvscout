@@ -86,6 +86,9 @@ public class Avaliador {
     }
 
     private static String semMarkdown(String resposta) {
+        if (resposta == null) {
+            throw new IllegalArgumentException("resposta vazia");
+        }
         Matcher m = BLOCO_MARKDOWN.matcher(resposta);
         return m.find() ? m.group(1) : resposta.strip();
     }

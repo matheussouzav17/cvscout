@@ -177,6 +177,112 @@ public class RankingTest extends IntegrationTest {
                 .andExpect(jsonPath("$.naoCumpremObrigatorios", hasSize(0)));
     }
 
+    // --- Revisão final ---
+
+    private org.springframework.test.web.servlet.ResultActions ranking(String vagaId) throws Exception {
+        return mvc.perform(get("/api/vagas/" + vagaId + "/ranking").header("Authorization", TestAuth.bearer(token)));
+    }
+
+    @Test
+    void respostaNulaOuErroInesperadoNaoPartemORanking() throws Exception {
+        candidato("Kiko Nulo", "java");
+        candidato("Lia Erro", "java");
+        candidato("Mia Ok", "java");
+        String vagaId = VagaTest.criarVaga(mvc, token, VAGA_SO_JAVA);
+        llm.limpar();
+        llm.responderNulo().responderNulo()
+                .falharInesperadamente()
+                .responder(AvaliadorTest.resposta(66, "ok"));
+
+        ranking(vagaId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avaliados", hasSize(3)))
+                .andExpect(jsonPath("$.avaliados[0].nota").value(66))
+                .andExpect(jsonPath("$.avaliados[1].estado").value("ERRO"))
+                .andExpect(jsonPath("$.avaliados[2].estado").value("ERRO"));
+    }
+
+    @Test
+    void novoRequisitoObrigatorioVoltaAAplicarOPreFiltro() throws Exception {
+        Candidato c = candidato("Nuno Java", "java");
+        String vagaId = VagaTest.criarVaga(mvc, token, VAGA_SO_JAVA);
+        llm.limpar();
+        llm.responder(AvaliadorTest.resposta(80, "ok"));
+        ranking(vagaId).andExpect(jsonPath("$.avaliados", hasSize(1)));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/vagas/" + vagaId)
+                        .header("Authorization", TestAuth.bearer(token))
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"titulo":"Programador Java","descricao":"x",
+                                 "requisitos":[{"texto":"Java","tipo":"OBRIGATORIO"},{"texto":"Kubernetes","tipo":"OBRIGATORIO"}]}
+                                """))
+                .andExpect(status().isOk());
+
+        ranking(vagaId)
+                .andExpect(jsonPath("$.avaliados", hasSize(0)))
+                .andExpect(jsonPath("$.naoCumpremObrigatorios[0].candidatoId").value(c.getId().toString()))
+                .andExpect(jsonPath("$.naoCumpremObrigatorios[0].emFalta[0]").value("Kubernetes"));
+        assertThat(llm.chamadas()).hasSize(1);
+    }
+
+    @Test
+    void comAIaIndisponivelParaDeChamarNoMesmoPedido() throws Exception {
+        candidato("Olga Um", "java");
+        candidato("Paulo Dois", "java");
+        candidato("Quim Tres", "java");
+        String vagaId = VagaTest.criarVaga(mvc, token, VAGA_SO_JAVA);
+        llm.limpar();
+        llm.falhar().falhar();
+
+        ranking(vagaId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avaliados", hasSize(1)))
+                .andExpect(jsonPath("$.avaliados[0].estado").value("ERRO"))
+                .andExpect(jsonPath("$.pendentes").value(2));
+        assertThat(llm.chamadas()).hasSize(2);
+    }
+
+    @Test
+    void telefoneDoCvEGuardadoENomeDoCvNaoChegaALlm() throws Exception {
+        Candidato c = rececao.receber(empresaId, "Ana Sousa", "ana.s@exemplo.pt", TestPdfs.cvNormal(),
+                OrigemCurriculo.UPLOAD, null, null);
+        llm.responder(ProcessadorCurriculosTest.jsonCom("java")
+                .replace("\"nome\":\"X\"", "\"nome\":\"Ana Maria Sousa\"")
+                .replace("\"telefone\":null", "\"telefone\":\"+351 912 345 678\"")
+                .replace("\"APIs\"", "\"Ana Maria Sousa (912 345 678) fez APIs\""));
+        processador.processarPendentes();
+        assertThat(jdbc.queryForObject("SELECT telefone FROM candidato WHERE id = ?", String.class, c.getId()))
+                .isEqualTo("+351 912 345 678");
+        String vagaId = VagaTest.criarVaga(mvc, token, VAGA_SO_JAVA);
+        llm.limpar();
+        llm.responder(AvaliadorTest.resposta(80, "ok"));
+
+        ranking(vagaId).andExpect(status().isOk());
+
+        String enviado = llm.chamadas().get(0).conteudo();
+        assertThat(enviado).doesNotContain("Maria", "Sousa", "912 345 678").contains("fez APIs");
+    }
+
+    @Test
+    void preFiltroAceitaVariantesDaMesmaCompetencia() throws Exception {
+        Candidato versao = candidato("Rita Versao", "Java 17", "Node JS");
+        Candidato javascript = candidato("Sara Script", "JavaScript", "Node.js");
+        String vagaId = VagaTest.criarVaga(mvc, token, """
+                {"titulo":"Full stack","descricao":"x",
+                 "requisitos":[{"texto":"Experiência com Java","tipo":"OBRIGATORIO"},
+                               {"texto":"Node.js","tipo":"OBRIGATORIO"}]}
+                """);
+        llm.limpar();
+        llm.responder(AvaliadorTest.resposta(70, "ok"));
+
+        ranking(vagaId)
+                .andExpect(jsonPath("$.avaliados", hasSize(1)))
+                .andExpect(jsonPath("$.avaliados[0].candidatoId").value(versao.getId().toString()))
+                .andExpect(jsonPath("$.naoCumpremObrigatorios[0].candidatoId").value(javascript.getId().toString()))
+                .andExpect(jsonPath("$.naoCumpremObrigatorios[0].emFalta[0]").value("Experiência com Java"));
+    }
+
     @Test
     void outraEmpresaDa404() throws Exception {
         Candidato c = candidato("Joana Sa", "java");

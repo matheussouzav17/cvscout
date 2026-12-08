@@ -1,5 +1,6 @@
 package pt.cvscout.ranking;
 
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import pt.cvscout.candidato.Candidato;
@@ -28,10 +29,12 @@ public class PerfilAnonimoFactory {
     private final FormacaoRepository formacoes;
     private final CompetenciaRepository competencias;
     private final IdiomaRepository idiomas;
+    private final JdbcTemplate jdbc;
 
     public PerfilAnonimoFactory(CandidatoRepository candidatos, ExperienciaRepository experiencias,
                                 FormacaoRepository formacoes, CompetenciaRepository competencias,
-                                IdiomaRepository idiomas) {
+                                IdiomaRepository idiomas, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.candidatos = candidatos;
         this.experiencias = experiencias;
         this.formacoes = formacoes;
@@ -42,7 +45,7 @@ public class PerfilAnonimoFactory {
     @Transactional(readOnly = true)
     public PerfilAnonimo criar(UUID candidatoId) {
         Candidato c = candidatos.findById(candidatoId).orElseThrow();
-        List<Pattern> pessoais = padroesPessoais(c);
+        List<Pattern> pessoais = padroesPessoais(c, dadosDoCv(candidatoId));
         return new PerfilAnonimo(
                 experiencias.findByCandidatoIdOrderByInicioDesc(candidatoId).stream()
                         .map(e -> new PerfilAnonimo.ExperienciaAnonima(e.getCargo(), e.getEmpresa(),
@@ -57,16 +60,37 @@ public class PerfilAnonimoFactory {
                         .toList());
     }
 
-    /** Nome completo, cada parte do nome com 3+ letras, e-mail e telefone (com ou sem espaços). */
-    private static List<Pattern> padroesPessoais(Candidato c) {
+    /** Nome e e-mail que a IA leu no currículo mais recente (podem diferir dos do formulário). */
+    private List<String> dadosDoCv(UUID candidatoId) {
+        return jdbc.query("""
+                SELECT dados->>'nome', dados->>'email' FROM curriculo
+                WHERE candidato_id = ? AND estado = 'PROCESSADO' ORDER BY criado_em DESC LIMIT 1
+                """, rs -> {
+            List<String> r = new ArrayList<>();
+            if (rs.next()) {
+                for (int i = 1; i <= 2; i++) {
+                    if (rs.getString(i) != null && !rs.getString(i).isBlank()) {
+                        r.add(rs.getString(i).strip());
+                    }
+                }
+            }
+            return r;
+        }, candidatoId);
+    }
+
+    /** Nomes completos, cada parte de nome com 3+ letras, e-mails e telefone (com ou sem espaços). */
+    private static List<Pattern> padroesPessoais(Candidato c, List<String> doCv) {
+        List<String> nomesEEmails = new ArrayList<>(List.of(c.getNome(), c.getEmail()));
+        nomesEEmails.addAll(doCv);
         List<String> literais = new ArrayList<>();
-        literais.add(c.getNome());
-        for (String parte : c.getNome().split("\\s+")) {
-            if (parte.length() >= 3) {
-                literais.add(parte);
+        for (String s : nomesEEmails) {
+            literais.add(s);
+            for (String parte : s.split("\\s+")) {
+                if (parte.length() >= 3) {
+                    literais.add(parte);
+                }
             }
         }
-        literais.add(c.getEmail());
         List<Pattern> padroes = new ArrayList<>();
         literais.stream()
                 .sorted((a, b) -> b.length() - a.length())

@@ -116,6 +116,9 @@ public class ProcessadorCurriculos {
             return;
         }
         substituirPerfil(curriculo.getCandidatoId(), dados);
+        if (dados.telefone() != null && !dados.telefone().isBlank()) {
+            jdbc.update("UPDATE candidato SET telefone = ? WHERE id = ?", dados.telefone(), curriculo.getCandidatoId());
+        }
         curriculo.marcarProcessado(texto, json.writeValueAsString(dados));
     }
 

@@ -1,5 +1,7 @@
 package pt.cvscout.ranking;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -10,6 +12,7 @@ import pt.cvscout.candidato.Decisao;
 import pt.cvscout.candidato.DecisaoRepository;
 import pt.cvscout.comum.ApiException;
 import pt.cvscout.comum.NaoEncontradoException;
+import pt.cvscout.ia.LlmIndisponivelException;
 import pt.cvscout.rgpd.TextosLegais;
 import pt.cvscout.vaga.Requisito;
 import pt.cvscout.vaga.TipoRequisito;
@@ -20,6 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -39,6 +43,8 @@ public class RankingService {
 
     static final int MAX_AVALIACOES_POR_PEDIDO = 50;
     static final String DECISAO_POR_OMISSAO = "EM_ANALISE";
+    static final String ERRO_INESPERADO = "A IA não conseguiu avaliar este candidato";
+    private static final Logger log = LoggerFactory.getLogger(RankingService.class);
     private static final TypeReference<List<String>> LISTA = new TypeReference<>() {
     };
 
@@ -88,21 +94,24 @@ public class RankingService {
         List<RankingDtos.Avaliado> avaliados = new ArrayList<>();
         List<RankingDtos.NaoCumpre> naoCumprem = new ArrayList<>();
         int novas = 0;
+        boolean iaIndisponivel = false;
         for (Linha l : processados) {
             Avaliacao existente = existentes.get(l.candidatoId());
             boolean valida = existente != null && valida(existente, l, vaga);
             List<String> emFalta = obrigatoriosEmFalta(vaga, termos.getOrDefault(l.candidatoId(), Set.of()));
-            if (!emFalta.isEmpty() && existente == null) {
+            if (!emFalta.isEmpty() && !valida) {
                 naoCumprem.add(new RankingDtos.NaoCumpre(l.candidatoId(), l.nome(), emFalta));
                 continue;
             }
             Avaliacao a = existente;
             if (!valida || recalcular) {
-                if (novas >= MAX_AVALIACOES_POR_PEDIDO) {
+                if (novas >= MAX_AVALIACOES_POR_PEDIDO || iaIndisponivel) {
                     pendentes++;
                     continue;
                 }
-                a = avaliarEGuardar(vaga, l, existente);
+                Resultado r = avaliarEGuardar(vaga, l, existente);
+                a = r.avaliacao();
+                iaIndisponivel = r.iaIndisponivel();
                 novas++;
             }
             avaliados.add(item(a, l.nome(), decisoes.getOrDefault(l.candidatoId(), DECISAO_POR_OMISSAO)));
@@ -126,7 +135,8 @@ public class RankingService {
             throw new ApiException(HttpStatus.CONFLICT, "curriculo_nao_processado",
                     "O currículo deste candidato ainda não foi lido.");
         }
-        Avaliacao a = avaliarEGuardar(vaga, l, avaliacoes.findByVagaIdAndCandidatoId(vagaId, candidatoId).orElse(null));
+        Avaliacao a = avaliarEGuardar(vaga, l,
+                avaliacoes.findByVagaIdAndCandidatoId(vagaId, candidatoId).orElse(null)).avaliacao();
         return item(a, l.nome(), decisoes(vagaId).getOrDefault(candidatoId, DECISAO_POR_OMISSAO));
     }
 
@@ -136,16 +146,26 @@ public class RankingService {
                 && !a.getCriadaEm().isBefore(vaga.getAtualizadaEm());
     }
 
-    private Avaliacao avaliarEGuardar(Vaga vaga, Linha l, Avaliacao existente) {
+    /** Avaliação gravada e se a falha (havendo) foi por a IA estar indisponível. */
+    private record Resultado(Avaliacao avaliacao, boolean iaIndisponivel) {
+    }
+
+    /** Qualquer falha fica registada como ERRO neste candidato; nunca parte o ranking inteiro. */
+    private Resultado avaliarEGuardar(Vaga vaga, Linha l, Avaliacao existente) {
         Avaliacao a = existente != null ? existente : new Avaliacao(vaga.getEmpresaId(), vaga.getId(), l.candidatoId());
+        boolean indisponivel = false;
         try {
             ResultadoAvaliacao r = avaliador.avaliar(perfis.criar(l.candidatoId()), vaga);
             a.registar(l.curriculoId(), EstadoAvaliacao.OK, r.nota(), r.justificacao(),
                     json.writeValueAsString(r.cumpridos()), json.writeValueAsString(r.emFalta()), modelo, clock.instant());
         } catch (AvaliacaoInvalidaException e) {
+            indisponivel = e.getCause() instanceof LlmIndisponivelException;
             a.registar(l.curriculoId(), EstadoAvaliacao.ERRO, null, e.getMessage(), "[]", "[]", modelo, clock.instant());
+        } catch (RuntimeException e) {
+            log.error("Falha inesperada ao avaliar o candidato {} na vaga {}", l.candidatoId(), vaga.getId(), e);
+            a.registar(l.curriculoId(), EstadoAvaliacao.ERRO, null, ERRO_INESPERADO, "[]", "[]", modelo, clock.instant());
         }
-        return avaliacoes.save(a);
+        return new Resultado(avaliacoes.save(a), indisponivel);
     }
 
     private RankingDtos.Avaliado item(Avaliacao a, String nome, String decisao) {
@@ -153,12 +173,41 @@ public class RankingService {
                 json.readValue(a.getCumpridos(), LISTA), json.readValue(a.getEmFalta(), LISTA), a.getEstado(), decisao);
     }
 
-    private static List<String> obrigatoriosEmFalta(Vaga vaga, Set<String> termos) {
+    static List<String> obrigatoriosEmFalta(Vaga vaga, Set<String> termos) {
         return vaga.getRequisitos().stream()
                 .filter(r -> r.getTipo() == TipoRequisito.OBRIGATORIO)
-                .filter(r -> !termos.contains(r.getTextoNormalizado()))
+                .filter(r -> termos.stream().noneMatch(t -> corresponde(r.getTextoNormalizado(), t)))
                 .map(Requisito::getTexto)
                 .toList();
+    }
+
+    /**
+     * Requisito e competência (ambos normalizados) correspondem se forem iguais, iguais sem espaços/hífenes
+     * ("node js" = "nodejs"), ou se as palavras de um estiverem todas no outro ("java" ⊆ "java 17",
+     * "java" ⊆ "experiencia com java"). "java" não corresponde a "javascript".
+     */
+    static boolean corresponde(String requisito, String competencia) {
+        if (requisito.equals(competencia) || compacto(requisito).equals(compacto(competencia))) {
+            return true;
+        }
+        Set<String> doRequisito = palavras(requisito);
+        Set<String> daCompetencia = palavras(competencia);
+        daCompetencia.removeIf(p -> p.matches("\\d+")); // versões: "java 17" conta como "java"
+        if (daCompetencia.isEmpty()) {
+            return false;
+        }
+        if (daCompetencia.containsAll(doRequisito)) {
+            return true;
+        }
+        return daCompetencia.stream().anyMatch(p -> p.length() >= 2) && doRequisito.containsAll(daCompetencia);
+    }
+
+    private static String compacto(String s) {
+        return s.replaceAll("[\\s-]", "");
+    }
+
+    private static Set<String> palavras(String s) {
+        return Arrays.stream(s.split("[\\s-]+")).filter(p -> !p.isEmpty()).collect(Collectors.toSet());
     }
 
     private List<Linha> candidatosDaEmpresa(UUID empresaId) {
