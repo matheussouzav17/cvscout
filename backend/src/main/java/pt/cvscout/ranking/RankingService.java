@@ -6,6 +6,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import pt.cvscout.auth.TenantContext;
 import pt.cvscout.candidato.CandidatoRepository;
+import pt.cvscout.candidato.Decisao;
+import pt.cvscout.candidato.DecisaoRepository;
 import pt.cvscout.comum.ApiException;
 import pt.cvscout.comum.NaoEncontradoException;
 import pt.cvscout.rgpd.TextosLegais;
@@ -42,6 +44,7 @@ public class RankingService {
 
     private final VagaService vagaService;
     private final CandidatoRepository candidatos;
+    private final DecisaoRepository decisoesRepo;
     private final AvaliacaoRepository avaliacoes;
     private final PerfilAnonimoFactory perfis;
     private final Avaliador avaliador;
@@ -50,11 +53,13 @@ public class RankingService {
     private final Clock clock;
     private final String modelo;
 
-    public RankingService(VagaService vagaService, CandidatoRepository candidatos, AvaliacaoRepository avaliacoes,
+    public RankingService(VagaService vagaService, CandidatoRepository candidatos, DecisaoRepository decisoesRepo,
+                          AvaliacaoRepository avaliacoes,
                           PerfilAnonimoFactory perfis, Avaliador avaliador, JdbcTemplate jdbc, JsonMapper json,
                           Clock clock, @Value("${spring.ai.openai.chat.options.model:desconhecido}") String modelo) {
         this.vagaService = vagaService;
         this.candidatos = candidatos;
+        this.decisoesRepo = decisoesRepo;
         this.avaliacoes = avaliacoes;
         this.perfis = perfis;
         this.avaliador = avaliador;
@@ -183,8 +188,9 @@ public class RankingService {
         return termos;
     }
 
-    /** Decisões do recrutador para a vaga. A tabela chega na Task 9; até lá todos estão EM_ANALISE. */
+    /** Decisões do recrutador para a vaga, por candidato. */
     Map<UUID, String> decisoes(UUID vagaId) {
-        return Map.of();
+        return decisoesRepo.findByVagaId(vagaId).stream()
+                .collect(Collectors.toMap(Decisao::getCandidatoId, d -> d.getEstado().name()));
     }
 }

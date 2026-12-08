@@ -13,7 +13,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class AvaliadorTest {
+public class AvaliadorTest {
 
     public static String resposta(int nota, String justificacao) {
         return """
