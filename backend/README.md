@@ -74,8 +74,8 @@ Os testes usam PostgreSQL real (Testcontainers) e uma **LLM falsa**: nunca chama
 
 | Variável | Para quê | Por omissão |
 |---|---|---|
-| `CVSCOUT_JWT_SECRET` | Segredo dos tokens (≥ 32 caracteres). **Obrigatório em produção.** | valor só para desenvolvimento |
-| `CVSCOUT_FRONTEND_URL` | Base dos links públicos e dos e-mails | `http://localhost:5173` |
+| `CVSCOUT_JWT_SECRET` | Segredo dos tokens (≥ 32 caracteres). **Obrigatório fora do perfil `dev`**: sem ele a aplicação recusa arrancar. | valor só para desenvolvimento (`spring-boot:run` já usa o perfil `dev`) |
+| `CVSCOUT_FRONTEND_URL` | Base dos links públicos e dos e-mails; única origem aceite pelo CORS | `http://localhost:5173` |
 | `CVSCOUT_LLM_API_KEY` | Chave do fornecedor da LLM | `sem-chave` (os CVs ficam em erro) |
 | `CVSCOUT_LLM_BASE_URL` | URL da API compatível com OpenAI | `https://api.openai.com` |
 | `CVSCOUT_LLM_COMPLETIONS_PATH` | Caminho do endpoint de chat | `/v1/chat/completions` |

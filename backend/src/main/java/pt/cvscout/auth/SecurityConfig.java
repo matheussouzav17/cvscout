@@ -20,6 +20,12 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
+import org.springframework.core.env.Environment;
+import org.springframework.security.config.Customizer;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -41,6 +47,7 @@ public class SecurityConfig {
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
+                .cors(Customizer.withDefaults())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLICOS).permitAll()
@@ -54,8 +61,28 @@ public class SecurityConfig {
                 .build();
     }
 
+    /** Só o front-end configurado (cvscout.frontend-url) pode chamar a API a partir do browser. */
     @Bean
-    SecretKey jwtKey(@Value("${cvscout.jwt.secret}") String segredo) {
+    CorsConfigurationSource corsConfigurationSource(@Value("${cvscout.frontend-url}") String frontendUrl) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(frontendUrl));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cors.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource fonte = new UrlBasedCorsConfigurationSource();
+        fonte.registerCorsConfiguration("/api/**", cors);
+        return fonte;
+    }
+
+    /** Valor por omissão em application.yaml; só serve para desenvolvimento e testes. */
+    static final String SEGREDO_DEV = "dev-only-secret-change-me-0123456789abcdef";
+
+    @Bean
+    SecretKey jwtKey(@Value("${cvscout.jwt.secret}") String segredo, Environment env) {
+        if (SEGREDO_DEV.equals(segredo) && !env.matchesProfiles("dev", "test")) {
+            throw new IllegalStateException(
+                    "Defina CVSCOUT_JWT_SECRET (o segredo por omissão só é aceite com o perfil dev ou test)");
+        }
         byte[] bytes = segredo.getBytes(StandardCharsets.UTF_8);
         if (bytes.length < 32) {
             throw new IllegalStateException("cvscout.jwt.secret tem de ter pelo menos 32 bytes");
