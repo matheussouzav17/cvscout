@@ -1,0 +1,14 @@
+.superpowers/
+# Java
+target/
+*.class
+# IDE
+.idea/
+.vscode/
+*.iml
+# Node
+node_modules/
+dist/
+# Env
+.env
+.env.*
