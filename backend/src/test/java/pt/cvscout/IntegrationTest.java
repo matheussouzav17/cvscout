@@ -8,6 +8,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import pt.cvscout.ia.FakeLlmClient;
 import pt.cvscout.ia.TestLlmConfig;
+import pt.cvscout.rgpd.FakeEmailSender;
 
 /** Base de todos os testes de integração: contexto Spring completo + Postgres em Testcontainers. */
 @SpringBootTest
@@ -22,8 +23,12 @@ public abstract class IntegrationTest {
     @Autowired
     protected FakeLlmClient llm;
 
+    @Autowired
+    protected FakeEmailSender emails;
+
     @org.junit.jupiter.api.BeforeEach
     void limparLlmFalsa() {
         llm.limpar();
+        emails.limpar();
     }
 }

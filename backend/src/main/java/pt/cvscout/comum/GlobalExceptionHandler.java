@@ -5,6 +5,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import pt.cvscout.cv.PdfInvalidoException;
 
 import java.util.stream.Collectors;
 
@@ -23,5 +25,12 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining("; "));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ApiErro("dados_invalidos", detalhe));
+    }
+
+    /** Qualquer PDF recusado na receção responde 400 ficheiro_invalido. */
+    @ExceptionHandler({PdfInvalidoException.class, MaxUploadSizeExceededException.class})
+    ResponseEntity<ApiErro> ficheiro(Exception e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ApiErro("ficheiro_invalido", "O ficheiro tem de ser um PDF até 5 MB."));
     }
 }

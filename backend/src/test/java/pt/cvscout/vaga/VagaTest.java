@@ -15,9 +15,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-class VagaTest extends IntegrationTest {
+public class VagaTest extends IntegrationTest {
 
-    static final String VAGA_JSON = """
+    public static final String VAGA_JSON = """
             {"titulo":"Programador Júnior Java","descricao":"Equipa de pagamentos",
              "requisitos":[{"texto":"Java","tipo":"OBRIGATORIO","peso":3},
                            {"texto":"Inglês","tipo":"DESEJAVEL","peso":1}]}
