@@ -14,7 +14,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class ProcessadorCurriculosTest extends IntegrationTest {
+public class ProcessadorCurriculosTest extends IntegrationTest {
 
     /** Resposta da LLM falsa com as competências dadas (JSON válido para o CvExtractor). */
     public static String jsonCom(String... competencias) {
